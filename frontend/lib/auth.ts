@@ -1,16 +1,13 @@
 import { betterAuth } from "better-auth"
 import { nextCookies } from "better-auth/next-js"
-import Database from "better-sqlite3"
-import path from "path"
+import { Pool } from "pg"
 
-// Use an absolute path for the SQLite database
-const dbPath = path.join(process.cwd(), "auth.db")
-
-// Create a single database instance
-const db = new Database(dbPath)
+const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+})
 
 export const auth = betterAuth({
-  database: db,
+  database: pool,
   emailAndPassword: {
     enabled: true,
   },
