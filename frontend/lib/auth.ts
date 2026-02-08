@@ -20,7 +20,7 @@ export const auth = betterAuth({
     },
   },
   secret: process.env.BETTER_AUTH_SECRET,
-  baseURL: process.env.NEXT_PUBLIC_AUTH_URL || "http://localhost:3000/api/auth",
+  baseURL: process.env.NEXT_PUBLIC_AUTH_URL || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}/api/auth` : "http://localhost:3000/api/auth"),
   plugins: [
     nextCookies(),
   ],
