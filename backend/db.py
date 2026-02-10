@@ -15,8 +15,11 @@ DATABASE_URL = os.getenv("DATABASE_URL")
 if not DATABASE_URL:
     raise ValueError("DATABASE_URL environment variable is not set")
 
+# Ensure URL uses asyncpg driver for SQLAlchemy async engine
+if DATABASE_URL.startswith("postgresql://"):
+    DATABASE_URL = DATABASE_URL.replace("postgresql://", "postgresql+asyncpg://", 1)
+
 # Convert sslmode to ssl for asyncpg compatibility
-# asyncpg uses 'ssl' parameter instead of 'sslmode'
 if "sslmode=" in DATABASE_URL:
     DATABASE_URL = DATABASE_URL.replace("sslmode=require", "ssl=require")
     DATABASE_URL = DATABASE_URL.replace("sslmode=prefer", "ssl=prefer")

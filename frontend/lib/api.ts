@@ -82,12 +82,27 @@ export async function apiClient<T>(
   }
 
   try {
-    const response = await fetch(`${API_URL}${endpoint}`, {
+    const url = `${API_URL}${endpoint}`;
+    console.log('[apiClient] Fetch request:', {
+      url,
+      method: fetchOptions.method || 'GET',
+      headers: Object.fromEntries(headers.entries()),
+      body: fetchOptions.body,
+    });
+
+    const response = await fetch(url, {
       ...fetchOptions,
       headers,
       credentials: 'omit', // Don't send frontend cookies to backend
       mode: 'cors',
-    })
+    });
+
+    console.log('[apiClient] Fetch response:', {
+      url,
+      status: response.status,
+      statusText: response.statusText,
+      ok: response.ok,
+    });
 
     // HTTP 401 Unauthorized: Invalid/expired token
     if (response.status === 401) {
@@ -173,4 +188,47 @@ export const api = {
    */
   delete: <T>(endpoint: string, options?: FetchOptions) =>
     apiClient<T>(endpoint, { ...options, method: "DELETE" }),
+
+  /**
+   * CHAT methods for the AI chatbot
+   */
+  chat: {
+    /**
+     * Send a message to the chatbot
+     */
+    post: async (userId: string, message: string, conversationId?: number) => {
+      console.log('[api.chat.post] Called with:', { userId, message, conversationId });
+      const payload = { message, conversation_id: conversationId };
+      console.log('[api.chat.post] Request payload:', payload);
+      const endpoint = `/api/${userId}/chat`;
+      console.log('[api.chat.post] Endpoint:', endpoint);
+
+      const result = await apiClient(`/api/${userId}/chat`, {
+        method: "POST",
+        body: JSON.stringify(payload)
+      });
+
+      console.log('[api.chat.post] Response:', result);
+      return result;
+    },
+
+    /**
+     * Get the latest conversation for a user
+     */
+    getLatestConversation: async (userId: string) => {
+      return apiClient<number | null>(`/api/${userId}/conversations`, {
+        method: "GET"
+      });
+    },
+
+    /**
+     * Get messages for a specific conversation
+     */
+    getMessages: async (userId: string, conversationId: number) => {
+      return apiClient<{id: number, role: string, content: string, created_at: string}[]>(
+        `/api/${userId}/conversations/${conversationId}/messages`,
+        { method: "GET" }
+      );
+    }
+  }
 }
