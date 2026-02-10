@@ -62,7 +62,6 @@ export function Navbar({ className }: NavbarProps) {
 
         <div className="flex flex-1 items-center justify-end space-x-1 sm:space-x-2">
           <ThemeToggle />
-
           {session?.user && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>

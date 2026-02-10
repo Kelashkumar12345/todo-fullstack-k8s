@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 import { ThemeProvider } from "@/components/providers/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
+import ChatIcon from "@/components/ChatIcon";
 
 // Temporarily using system fonts due to network restrictions
 // const inter = Inter({
@@ -53,6 +54,7 @@ export default function RootLayout({
           disableTransitionOnChange={false}
         >
           {children}
+          <ChatIcon />
           <Toaster
             position="top-right"
             toastOptions={{

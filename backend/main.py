@@ -2,6 +2,7 @@
 FastAPI application entry point with middleware, lifespan management, and core endpoints.
 """
 import os
+import logging
 from contextlib import asynccontextmanager
 from typing import AsyncGenerator
 from fastapi import FastAPI, status
@@ -9,12 +10,20 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from dotenv import load_dotenv
 from sqlalchemy import text
+
+# Configure logging
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+)
+
 try:
     from backend.db import create_db_and_tables, close_db, engine
+    from backend.dependencies import init_auth_pool, close_auth_pool
 except ImportError:
     from db import create_db_and_tables, close_db, engine
+    from dependencies import init_auth_pool, close_auth_pool
 
-# Load environment variables
 load_dotenv()
 
 FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:3000")
@@ -22,110 +31,89 @@ FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:3000")
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
-    """
-    Lifespan context manager for application startup and shutdown events.
-
-    Startup:
-        - Creates database tables if they don't exist
-
-    Shutdown:
-        - Closes database connections
-    """
-    # Startup: Create database tables
+    """Startup: create tables + auth pool. Shutdown: close connections."""
     await create_db_and_tables()
-    print("Database tables created successfully")
-
+    await init_auth_pool()
     yield
-
-    # Shutdown: Close database connections
+    await close_auth_pool()
     await close_db()
-    print("Database connections closed")
 
 
-# Initialize FastAPI application
 app = FastAPI(
     title="Todo API",
-    description="Backend API for Todo application with JWT authentication",
+    description="Backend API for Todo application",
     version="1.0.0",
     lifespan=lifespan,
     docs_url="/api/docs",
     redoc_url="/api/redoc",
-    openapi_url="/api/openapi.json"
+    openapi_url="/api/openapi.json",
 )
 
-# Configure CORS middleware
+# Build CORS origins list
+cors_origins = [
+    "http://localhost:3000",
+    "http://localhost:3001",
+    "http://127.0.0.1:3000",
+]
+if FRONTEND_URL and FRONTEND_URL not in cors_origins:
+    cors_origins.append(FRONTEND_URL)
+
+# Allow extra origins via comma-separated env var
+extra_origins = os.getenv("CORS_ORIGINS", "")
+if extra_origins:
+    for origin in extra_origins.split(","):
+        origin = origin.strip()
+        if origin and origin not in cors_origins:
+            cors_origins.append(origin)
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        FRONTEND_URL,
-        "http://localhost:3000",
-        "http://localhost:3001",
-        "http://127.0.0.1:3000",
-        "http://127.0.0.1:3001",
-        "http://localhost:8000"
-    ],
+    allow_origins=cors_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
-    expose_headers=["*"]
+    expose_headers=["*"],
 )
 
+# Add request logging middleware
+@app.middleware("http")
+async def log_requests(request, call_next):
+    """Log all incoming HTTP requests"""
+    logging.info(f"Request: {request.method} {request.url.path} from {request.client.host if request.client else 'unknown'}")
+    response = await call_next(request)
+    logging.info(f"Response: {request.method} {request.url.path} -> {response.status_code}")
+    return response
 
-@app.get(
-    "/health",
-    status_code=status.HTTP_200_OK,
-    summary="Health Check",
-    description="Basic health check endpoint that returns service status",
-    response_description="Service health status",
-    tags=["Health"]
-)
-async def health_check() -> JSONResponse:
-    """
-    Health check endpoint.
 
-    Returns:
-        JSONResponse: Service status and version information
-    """
+@app.get("/", status_code=status.HTTP_200_OK, tags=["Root"])
+async def root() -> JSONResponse:
     return JSONResponse(
         status_code=status.HTTP_200_OK,
         content={
-            "status": "healthy",
-            "service": "todo-api",
-            "version": "1.0.0"
-        }
+            "service": "Todo API",
+            "version": "1.0.0",
+            "docs": "/api/docs",
+            "health": "/health",
+        },
     )
 
 
-@app.get(
-    "/ready",
-    status_code=status.HTTP_200_OK,
-    summary="Readiness Check",
-    description="Readiness check endpoint that verifies database connectivity",
-    response_description="Service readiness status",
-    tags=["Health"]
-)
+@app.get("/health", status_code=status.HTTP_200_OK, tags=["Health"])
+async def health_check() -> JSONResponse:
+    return JSONResponse(
+        status_code=status.HTTP_200_OK,
+        content={"status": "healthy", "service": "todo-api", "version": "1.0.0"},
+    )
+
+
+@app.get("/ready", status_code=status.HTTP_200_OK, tags=["Health"])
 async def readiness_check() -> JSONResponse:
-    """
-    Readiness check endpoint that verifies database connectivity.
-
-    Returns:
-        JSONResponse: Service readiness status with database connection info
-
-    Raises:
-        HTTPException: 503 if database is not accessible
-    """
     try:
-        # Test database connection
         async with engine.connect() as conn:
             await conn.execute(text("SELECT 1"))
-
         return JSONResponse(
             status_code=status.HTTP_200_OK,
-            content={
-                "status": "ready",
-                "service": "todo-api",
-                "database": "connected"
-            }
+            content={"status": "ready", "service": "todo-api", "database": "connected"},
         )
     except Exception as e:
         return JSONResponse(
@@ -134,27 +122,25 @@ async def readiness_check() -> JSONResponse:
                 "status": "not ready",
                 "service": "todo-api",
                 "database": "disconnected",
-                "error": str(e)
-            }
+                "error": str(e),
+            },
         )
 
 
 # Import and include routers
 try:
     from backend.routes.tasks import router as tasks_router
+    from backend.routes.chat import router as chat_router
 except ImportError:
     from routes.tasks import router as tasks_router
+    from routes.chat import router as chat_router
 
-# Register tasks router (routes already include /api prefix, so no prefix here)
 app.include_router(tasks_router)
+app.include_router(chat_router)
 
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(
-        "main:app",
-        host="0.0.0.0",
-        port=8000,
-        reload=True,
-        log_level="info"
-    )
+
+    port = int(os.getenv("PORT", "7860"))
+    uvicorn.run("main:app", host="0.0.0.0", port=port, reload=True, log_level="info")
