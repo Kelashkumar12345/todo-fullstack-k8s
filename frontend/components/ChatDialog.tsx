@@ -216,31 +216,24 @@ export const ChatDialog: React.FC<ChatDialogProps> = ({ isOpen, onClose }) => {
     }
   };
 
-  const handleKeyPress = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      handleSend();
-    }
-  };
-
   // Calculate remaining characters
   const remainingChars = 2000 - inputValue.length;
 
   return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
+    <Dialog open={isOpen} onOpenChange={(open) => { if (!open) onClose(); }}>
       <DialogContent
-        className="w-full sm:w-[400px] md:w-[500px] lg:w-[600px] flex flex-col max-h-[90vh] p-0"
-        style={{ margin: 0, right: 0, top: 0, bottom: 0, height: '100vh', maxHeight: '100vh' }}
+        className="!fixed !left-auto !right-0 !top-0 !bottom-0 !translate-x-0 !translate-y-0 !max-w-none w-full sm:w-[420px] md:w-[480px] lg:w-[520px] h-full !max-h-full !rounded-none sm:!rounded-l-lg flex flex-col p-0 gap-0"
+        onInteractOutside={(e) => e.preventDefault()}
       >
-        <DialogHeader className="p-4 border-b sticky top-0 bg-background z-10">
+        <DialogHeader className="shrink-0 p-4 border-b bg-background">
           <DialogTitle>Chat with Todo Assistant</DialogTitle>
           <DialogDescription>
-            Start a conversation with the Todo Assistant
+            Ask me to manage your tasks
           </DialogDescription>
         </DialogHeader>
 
         <div
-          className="flex-1 p-4 overflow-y-auto"
+          className="flex-1 min-h-0 p-4 overflow-y-auto"
           ref={scrollAreaRef}
         >
           {messages.length > 0 ? (
@@ -253,54 +246,53 @@ export const ChatDialog: React.FC<ChatDialogProps> = ({ isOpen, onClose }) => {
                   timestamp={msg.created_at}
                 />
               ))}
+              {isLoading && (
+                <div className="flex items-center text-sm text-muted-foreground mt-2">
+                  <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                  Thinking...
+                </div>
+              )}
             </div>
           ) : (
-            <div className="h-full flex items-center justify-center text-muted-foreground">
+            <div className="h-full flex items-center justify-center text-muted-foreground text-center px-4">
               {isLoading ? 'Loading conversation...' : 'Start a conversation with the Todo Assistant'}
-            </div>
-          )}
-
-          {isLoading && messages.length > 0 && (
-            <div className="flex items-center text-sm text-muted-foreground">
-              <Loader2 className="h-4 w-4 animate-spin mr-2" />
-              Thinking...
             </div>
           )}
         </div>
 
-        <div className="p-4 border-t">
-          <div className="relative">
-            <div className="flex space-x-2">
-              <Input
-                ref={inputRef}
-                value={inputValue}
-                onChange={(e) => setInputValue(e.target.value)}
-                onKeyPress={handleKeyPress}
-                placeholder="Type your message..."
-                disabled={isLoading}
-              />
-              <Button
-                onClick={handleSend}
-                disabled={!inputValue.trim() || isLoading || inputValue.length > 2000}
-                size="icon"
-              >
-                {isLoading ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Send className="h-4 w-4" />
-                )}
-              </Button>
-            </div>
-
-            {/* Character counter */}
-            <div className={`text-xs mt-1 text-right ${
+        <div className="shrink-0 p-4 border-t bg-background">
+          <div className="flex gap-2">
+            <Input
+              ref={inputRef}
+              value={inputValue}
+              onChange={(e) => setInputValue(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend(); } }}
+              placeholder="Type your message..."
+              disabled={isLoading}
+              className="flex-1"
+            />
+            <Button
+              onClick={handleSend}
+              disabled={!inputValue.trim() || isLoading || inputValue.length > 2000}
+              size="icon"
+              className="shrink-0"
+            >
+              {isLoading ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Send className="h-4 w-4" />
+              )}
+            </Button>
+          </div>
+          <div className="flex justify-between items-center mt-1">
+            <span className="text-xs text-muted-foreground">
+              Powered by AI
+            </span>
+            <span className={`text-xs ${
               remainingChars < 100 ? 'text-red-500' : 'text-muted-foreground'
             }`}>
               {remainingChars}/2000
-            </div>
-          </div>
-          <div className="text-xs text-muted-foreground mt-2 text-center">
-            Powered by AI - responses may vary
+            </span>
           </div>
         </div>
       </DialogContent>
