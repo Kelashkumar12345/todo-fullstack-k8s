@@ -106,32 +106,6 @@ async def health_check() -> JSONResponse:
     )
 
 
-@app.get("/debug/auth-pool", status_code=status.HTTP_200_OK, tags=["Debug"])
-async def debug_auth_pool() -> JSONResponse:
-    """Temporary debug endpoint to check auth pool connectivity."""
-    try:
-        from dependencies import _auth_pool
-    except ImportError:
-        from backend.dependencies import _auth_pool
-
-    result = {"pool_initialized": _auth_pool is not None}
-
-    if _auth_pool:
-        try:
-            async with _auth_pool.acquire() as conn:
-                # Test basic connectivity
-                row = await conn.fetchrow("SELECT 1 as test")
-                result["pool_query"] = "ok"
-
-                # Count sessions
-                count = await conn.fetchrow('SELECT COUNT(*) as cnt FROM "session"')
-                result["session_count"] = count["cnt"] if count else 0
-        except Exception as e:
-            result["pool_query"] = f"error: {str(e)}"
-
-    return JSONResponse(status_code=status.HTTP_200_OK, content=result)
-
-
 @app.get("/ready", status_code=status.HTTP_200_OK, tags=["Health"])
 async def readiness_check() -> JSONResponse:
     try:
