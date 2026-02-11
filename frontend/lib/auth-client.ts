@@ -1,10 +1,15 @@
 import { createAuthClient } from "better-auth/react"
 
+const getBaseURL = () => {
+  if (typeof window !== "undefined") return "/api/auth"
+  if (process.env.VERCEL_URL) return `https://${process.env.VERCEL_URL}/api/auth`
+  return "http://localhost:3000/api/auth"
+}
+
 export const authClient = createAuthClient({
-  baseURL: process.env.NEXT_PUBLIC_AUTH_URL || "/api/auth",
+  baseURL: getBaseURL(),
   fetchOptions: {
     credentials: "include",
-    mode: "cors",
   },
 })
 
