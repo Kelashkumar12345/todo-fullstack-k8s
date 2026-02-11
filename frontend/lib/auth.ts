@@ -21,6 +21,12 @@ export const auth = betterAuth({
   },
   secret: process.env.BETTER_AUTH_SECRET,
   baseURL: process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}/api/auth` : "http://localhost:3000/api/auth",
+  trustedOrigins: (origin) => {
+    if (!origin) return false
+    if (origin === "http://localhost:3000") return true
+    if (origin.endsWith(".vercel.app")) return true
+    return false
+  },
   plugins: [
     nextCookies(),
   ],
