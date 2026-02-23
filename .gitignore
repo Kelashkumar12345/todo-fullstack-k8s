@@ -57,4 +57,8 @@ npm-debug.log*
 *.pem
 .vercel
 
-.vercel
+# Kubernetes / Deployment secrets (never commit actual secrets)
+deployment/secrets.yaml
+deployment/secrets.*.yaml
+!deployment/secrets.yaml.example
+*.secret.yaml
